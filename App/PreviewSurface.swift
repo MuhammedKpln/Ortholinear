@@ -78,7 +78,9 @@ final class PreviewContainer: UIView, UITextViewDelegate {
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = .secondarySystemGroupedBackground
+        backgroundColor = SageChrome.color(\.card)
+        editor.textColor = SageChrome.color(\.ink)
+        editor.tintColor = SageChrome.color(\.accent)
         editor.backgroundColor = .clear
         editor.font = .systemFont(ofSize: 21)
         editor.textContainerInset = UIEdgeInsets(top: 16, left: 12, bottom: 12, right: 12)
@@ -94,7 +96,7 @@ final class PreviewContainer: UIView, UITextViewDelegate {
         editor.delegate = self
         placeholder.text = "Спробуй. Make yourself at home."
         placeholder.font = .systemFont(ofSize: 16)
-        placeholder.textColor = .placeholderText
+        placeholder.textColor = SageChrome.color(\.muted)
         placeholder.isUserInteractionEnabled = false
         placeholder.isAccessibilityElement = false
         [editor, keyboard, placeholder].forEach { $0.translatesAutoresizingMaskIntoConstraints = false; addSubview($0) }

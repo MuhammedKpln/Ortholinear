@@ -4,13 +4,13 @@ struct LanguageSettings: View {
     @Binding var preferences: KeyboardPreferences
 
     var body: some View {
-        Form {
+        SettingsForm {
             Section {
                 ForEach(KeyboardLanguage.allCases.filter { $0 != .russian }, id: \.self) { language in
                     Toggle(isOn: enabled(language)) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(language.title)
-                            Text(detail(language)).font(.caption).foregroundStyle(.secondary)
+                            Text(detail(language)).font(.caption).foregroundStyle(SageChrome.muted)
                         }
                     }
                     .disabled(languages == [language])
@@ -57,13 +57,13 @@ struct LanguageSettings: View {
                     Toggle(isOn: enabled(.russian)) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(KeyboardLanguage.russian.title)
-                            Text(detail(.russian)).font(.caption).foregroundStyle(.secondary)
+                            Text(detail(.russian)).font(.caption).foregroundStyle(SageChrome.muted)
                         }
                     }
                     .disabled(languages == [.russian])
                     .accessibilityIdentifier("language-russian")
                 case .supports:
-                    Text("Russian isn’t available.").foregroundStyle(.secondary)
+                    Text("Russian isn’t available.").foregroundStyle(SageChrome.muted)
                 }
             } header: { Text("Русский") } footer: {
                 if preferences.invasionAnswer == .unanswered {

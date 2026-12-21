@@ -25,7 +25,7 @@ struct LayoutWorkshop: View {
     }
 
     var body: some View {
-        Form {
+        SettingsForm {
             if languages.count > 1 {
                 Section {
                     Picker("Language", selection: $language) {
@@ -311,7 +311,7 @@ struct LayoutWorkshop: View {
                 Spacer(minLength: 0)
             }
             .padding(.top, 8)
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(SageChrome.canvas)
             .navigationTitle("Try \(language.title)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showTry = false } } }
@@ -374,7 +374,7 @@ struct KeyGrid: View {
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .overlay(alignment: .topTrailing) {
                     if let hint = key.alternatives.first {
-                        Text(hint).font(.system(size: 9)).foregroundStyle(.secondary).padding(.top, 2).padding(.trailing, 3)
+                        Text(hint).font(.system(size: 9)).foregroundStyle(SageChrome.muted).padding(.top, 2).padding(.trailing, 3)
                     }
                 }
                 .background(selected ? AnyShapeStyle(.tint.opacity(0.25)) : AnyShapeStyle(.primary.opacity(0.07)),

@@ -1,10 +1,42 @@
 import StoreKit
 import SwiftUI
 
-private let accent = Color(red: 0.12, green: 0.43, blue: 0.38)
-private let paper = Color(uiColor: UIColor { $0.userInterfaceStyle == .dark
-    ? UIColor(red: 0.08, green: 0.10, blue: 0.10, alpha: 1)
-    : UIColor(red: 0.96, green: 0.95, blue: 0.92, alpha: 1) })
+/// Dynamic app chrome follows the device independently of a fixed keyboard theme.
+enum SageChrome {
+    static func color(_ role: KeyPath<SagePalette, UInt32> & Sendable) -> UIColor {
+        UIColor { traits in
+            let palette = SagePalette.resolve(dark: traits.userInterfaceStyle == .dark,
+                                              increasedContrast: traits.accessibilityContrast == .high)
+            return UIColor(keyboardHex: palette[keyPath: role])
+        }
+    }
+
+    static let canvas = Color(uiColor: color(\.canvas))
+    static let card = Color(uiColor: color(\.card))
+    static let ink = Color(uiColor: color(\.ink))
+    static let muted = Color(uiColor: color(\.muted))
+    static let divider = Color(uiColor: color(\.divider))
+    static let accent = Color(uiColor: color(\.accent))
+    static let onAccent = Color(uiColor: color(\.onAccent))
+    static let corner: CGFloat = 16
+}
+
+struct SettingsForm<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        Form {
+            content
+                .listRowBackground(SageChrome.card)
+                .listRowSeparatorTint(SageChrome.divider)
+        }
+        .scrollContentBackground(.hidden)
+        .background(SageChrome.canvas)
+        .tint(SageChrome.accent)
+    }
+}
+
+private let accent = SageChrome.accent
 
 struct ContentView: View {
     @Environment(\.requestReview) private var requestReview
@@ -35,10 +67,11 @@ struct ContentView: View {
 
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Room for\nbigger letters.")
+                        .foregroundStyle(SageChrome.ink)
                         .font(.system(size: 43, weight: .medium, design: .rounded)).tracking(-2)
                         .lineSpacing(-5).fixedSize(horizontal: false, vertical: true)
                     Text("Give the letters more space. Make everything else optional.")
-                        .font(.system(size: 16)).foregroundStyle(.secondary).lineSpacing(4)
+                        .font(.system(size: 16)).foregroundStyle(SageChrome.muted).lineSpacing(4)
                 }
 
                 HStack(spacing: 8) {
@@ -62,8 +95,8 @@ struct ContentView: View {
                         triedGestures.insert(gesture)
                     }
                         .frame(height: 100 + preferences.keyboardHeight)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(.primary.opacity(0.08)))
+                        .clipShape(RoundedRectangle(cornerRadius: SageChrome.corner))
+                        .overlay(RoundedRectangle(cornerRadius: SageChrome.corner).strokeBorder(SageChrome.divider, lineWidth: 0.6))
                     GestureChecklist(preferences: preferences, tried: triedGestures)
                 }
 
@@ -71,30 +104,31 @@ struct ContentView: View {
                     Button { showSetup = true } label: {
                         HStack { Text("Enable keyboard"); Spacer(); Image(systemName: "arrow.up.right") }
                             .font(.system(size: 14, weight: .semibold)).padding(17)
-                            .foregroundStyle(.white).background(accent, in: RoundedRectangle(cornerRadius: 12))
+                            .foregroundStyle(SageChrome.onAccent).background(accent, in: RoundedRectangle(cornerRadius: SageChrome.corner))
                     }.accessibilityIdentifier("enable-keyboard")
                     Button { showGeometry = true } label: {
                         HStack(spacing: 12) {
                             Image(systemName: "slider.horizontal.3").font(.title3)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Keyboard settings").font(.system(size: 15, weight: .semibold))
-                                Text("Themes, layout and typing").font(.system(size: 12)).foregroundStyle(.secondary)
+                                Text("Themes, layout and typing").font(.system(size: 12)).foregroundStyle(SageChrome.muted)
                             }
                             Spacer()
                             Image(systemName: "chevron.right").font(.caption.weight(.semibold))
                         }.padding(17).frame(maxWidth: .infinity)
-                            .background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                            .foregroundStyle(SageChrome.ink)
+                            .background(SageChrome.card, in: RoundedRectangle(cornerRadius: SageChrome.corner))
                     }.accessibilityLabel("Keyboard settings, themes, layout and typing").accessibilityIdentifier("adjust-geometry")
                 }
 
                 VStack(spacing: 0) {
                     detailRow("01", title: "All the way to the edges.", subtitle: "No stagger or indents. Fewer keys in a row means wider letters.")
-                    Divider().padding(.vertical, 17)
+                    Divider().overlay(SageChrome.divider).padding(.vertical, 17)
                     detailRow("02", title: "Make the space yours.", subtitle: "Size letters and controls separately. Choose which punctuation earns a key.")
-                    Divider().padding(.vertical, 17)
+                    Divider().overlay(SageChrome.divider).padding(.vertical, 17)
                     detailRow("03", title: "Your words stay yours.", subtitle: "No network access, tracking, or Full Access. Your typing stays on your device.")
                 }
-                .padding(20).background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 14))
+                .padding(20).foregroundStyle(SageChrome.ink).background(SageChrome.card, in: RoundedRectangle(cornerRadius: SageChrome.corner))
 
                 Button("Test the installed system keyboard") { showSystemTest = true }
                     .font(.system(size: 13, weight: .medium)).accessibilityIdentifier("system-test")
@@ -111,7 +145,7 @@ struct ContentView: View {
             .padding(.horizontal, 22).frame(maxWidth: 680)
             .frame(maxWidth: .infinity)
         }
-        .background(paper).tint(accent)
+        .background(SageChrome.canvas).tint(accent)
         .sheet(isPresented: $showGeometry) { GeometrySettings(preferences: $preferences) }
         .sheet(isPresented: $showSetup) { SetupView() }
         .sheet(isPresented: $showSystemTest) { SystemKeyboardTest() }
@@ -140,7 +174,7 @@ struct ContentView: View {
             Text(index).font(.system(size: 11, design: .monospaced)).foregroundStyle(accent).padding(.top, 3)
             VStack(alignment: .leading, spacing: 5) {
                 Text(title).font(.system(size: 15, weight: .semibold))
-                Text(subtitle).font(.system(size: 12)).foregroundStyle(.secondary).lineSpacing(3)
+                Text(subtitle).font(.system(size: 12)).foregroundStyle(SageChrome.muted).lineSpacing(3)
             }
             Spacer(minLength: 0)
         }
@@ -172,7 +206,7 @@ private struct GestureChecklist: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
             Text("TRY THIS").font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SageChrome.muted)
             ForEach(items, id: \.0) { gesture, title in
                 let done = tried.contains(gesture)
                 Label(title, systemImage: done ? "checkmark.circle.fill" : "circle")
@@ -182,7 +216,7 @@ private struct GestureChecklist: View {
                     .accessibilityValue(done ? "Done" : "Not yet")
             }
             Text("Tap Space twice to end a sentence. Double-tap Shift for caps lock.")
-                .font(.system(size: 11)).foregroundStyle(.secondary).lineSpacing(3)
+                .font(.system(size: 11)).foregroundStyle(SageChrome.muted).lineSpacing(3)
         }
         .animation(.easeOut(duration: 0.2), value: tried)
     }
@@ -234,7 +268,7 @@ struct GeometrySettings: View {
                     }
                 }
             }
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(SageChrome.canvas)
             .navigationTitle("Keyboard settings")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
@@ -297,19 +331,19 @@ struct GeometrySettings: View {
                 .padding(.horizontal, 8)
         }
         .padding(.top, 12).padding(.bottom, 8)
-        .background(.regularMaterial)
+        .background(SageChrome.canvas)
         // Not Divider: beside the form in landscape it would turn vertical, through the preview.
-        .overlay(alignment: .top) { Rectangle().fill(Color(uiColor: .separator)).frame(height: 0.5) }
+        .overlay(alignment: .top) { Rectangle().fill(SageChrome.divider).frame(height: 0.6) }
     }
 
     private var controls: some View {
-        Form {
+        SettingsForm {
             Section("Languages") {
                 NavigationLink(value: SettingsPage.languages) {
                     Label {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Languages and layouts")
-                            Text(languageSummary).font(.caption).foregroundStyle(.secondary)
+                            Text(languageSummary).font(.caption).foregroundStyle(SageChrome.muted)
                         }
                     } icon: { Image(systemName: "globe") }
                 }.accessibilityIdentifier("language-settings")
@@ -317,7 +351,7 @@ struct GeometrySettings: View {
                     Label {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Layout Workshop")
-                            Text(workshopSummary).font(.caption).foregroundStyle(.secondary)
+                            Text(workshopSummary).font(.caption).foregroundStyle(SageChrome.muted)
                         }
                     } icon: { Image(systemName: "square.grid.3x3.square") }
                 }.accessibilityIdentifier("layout-workshop")
@@ -331,10 +365,10 @@ struct GeometrySettings: View {
                         Image(systemName: "paintpalette.fill").font(.title3)
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Theme and colors").font(.body.weight(.medium))
-                            Text("\(preferences.theme.title) · \(preferences.accent.title)").font(.caption).foregroundStyle(.secondary)
+                            Text("\(preferences.theme.title) · \(preferences.accent.title)").font(.caption).foregroundStyle(SageChrome.muted)
                         }
                         Spacer()
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(SageChrome.muted)
                     }.padding(.vertical, 4)
                 }
                 .accessibilityIdentifier("theme-settings")
@@ -345,7 +379,7 @@ struct GeometrySettings: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Words and corrections")
                             Text(preferences.suggestionsEnabled ? "On-device · changes only when tapped" : "Suggestions are off")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption).foregroundStyle(SageChrome.muted)
                         }
                     } icon: { Image(systemName: "text.bubble") }
                 }.accessibilityIdentifier("suggestion-settings")
@@ -361,7 +395,7 @@ struct GeometrySettings: View {
                     }
                 }
                 Text(activePreset?.detail ?? "Your custom geometry")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.caption).foregroundStyle(SageChrome.muted)
             } header: { Label("Layout · Presets", systemImage: "square.grid.3x3") }
             Section {
                 slider("Key height", value: $preferences.keyHeight, range: 36...88)
@@ -372,7 +406,7 @@ struct GeometrySettings: View {
                         Text("Return and Delete width")
                         Spacer()
                         Text(preferences.actionKeyWidth, format: .number.precision(.fractionLength(1)))
-                            .monospacedDigit().foregroundStyle(.secondary)
+                            .monospacedDigit().foregroundStyle(SageChrome.muted)
                     }
                     Slider(value: $preferences.actionKeyWidth, in: 1.25...3.5, step: 0.05)
                         .accessibilityLabel("Return and Delete width")
@@ -477,7 +511,7 @@ struct GeometrySettings: View {
                 .foregroundStyle(accent)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium)).foregroundStyle(.primary)
-                Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                Text(subtitle).font(.caption).foregroundStyle(SageChrome.muted)
             }
             Spacer(minLength: 0)
             Image(systemName: "arrow.up.right")
@@ -534,7 +568,7 @@ struct SetupView: View {
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
-            List {
+            SettingsForm {
                 Section {
                     setupStep(
                         number: "1",
@@ -600,7 +634,7 @@ struct SetupView: View {
                         .foregroundStyle(accent)
                 }
                 Text(title).font(.subheadline.weight(.semibold))
-                Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(detail).font(.caption).foregroundStyle(SageChrome.muted).fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.vertical, 4)
@@ -616,7 +650,7 @@ struct SystemKeyboardTest: View {
     @FocusState private var focused: Int?
     var body: some View {
         NavigationStack {
-            Form {
+            SettingsForm {
                 // Kinds of fields that change the keyboard's page and behavior under it. Only on
                 // request: they would push the email field under the keyboard for other tests.
                 if ProcessInfo.processInfo.arguments.contains("-field-types") {

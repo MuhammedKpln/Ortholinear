@@ -4,6 +4,7 @@ struct AppearanceSettings: View {
     @Binding var preferences: KeyboardPreferences
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         NavigationStack {
@@ -20,7 +21,7 @@ struct AppearanceSettings: View {
                     }
                 }
             }
-            .background(Color(uiColor: .systemGroupedBackground))
+            .background(SageChrome.canvas)
             .navigationTitle("Theme and colors")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) {
@@ -30,7 +31,7 @@ struct AppearanceSettings: View {
     }
 
     private var controls: some View {
-        Form {
+        SettingsForm {
             if let section = ProHooks.appearanceSection { section($preferences) }
             Section {
                 // Automatic spans the top, so the six fixed themes fill the grid evenly.
@@ -43,7 +44,7 @@ struct AppearanceSettings: View {
                     }
                 }.padding(.vertical, 6)
             } header: { Text("Keyboard theme") } footer: {
-                Text("Automatic follows your device’s light or dark appearance. Every theme keeps your layout and touch targets.")
+                Text("Automatic pairs sage green with warm paper or charcoal as your device changes appearance. Every theme keeps your layout and touch targets.")
             }
             Section {
                 Picker("Accent color", selection: $preferences.accent) {
@@ -53,7 +54,8 @@ struct AppearanceSettings: View {
                 }.accessibilityIdentifier("keyboard-accent")
                 HStack(spacing: 12) {
                     ForEach(KeyboardAccent.allCases, id: \.self) { choice in
-                        let colors = KeyboardColors.resolve(theme: preferences.theme, accent: choice, systemDark: colorScheme == .dark)
+                        let colors = KeyboardColors.resolve(theme: preferences.theme, accent: choice,
+                                                            systemDark: colorScheme == .dark)
                         Button { preferences.accent = choice } label: {
                             Circle().fill(Color(uiColor: UIColor(keyboardHex: colors.accent)))
                                 .frame(width: 28, height: 28)
@@ -82,7 +84,8 @@ struct AppearanceSettings: View {
     }
 
     private func themeCard(_ theme: KeyboardTheme) -> some View {
-        let colors = KeyboardColors.resolve(theme: theme, systemDark: colorScheme == .dark)
+        let colors = KeyboardColors.resolve(theme: theme, systemDark: colorScheme == .dark,
+                                            increasedContrast: contrast == .increased)
         // A colorway replaces the theme, so no theme shows as chosen while one is on.
         let selected = preferences.theme == theme && preferences.keycaps == nil
         return Button { preferences.theme = theme; preferences.keycaps = nil } label: {
@@ -98,7 +101,10 @@ struct AppearanceSettings: View {
                 HStack(spacing: 4) {
                     Text(theme.title).font(.system(size: 12, weight: .semibold))
                         .lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
-                    if selected { Image(systemName: "checkmark.circle.fill").font(.system(size: 14)) }
+                    if selected {
+                        Image(systemName: "checkmark.circle.fill").font(.system(size: 14))
+                            .foregroundStyle(Color(uiColor: UIColor(keyboardHex: colors.accent)))
+                    }
                 }
             }
             .foregroundStyle(Color(uiColor: UIColor(keyboardHex: colors.text)))
@@ -106,7 +112,8 @@ struct AppearanceSettings: View {
             .background(Color(uiColor: UIColor(keyboardHex: colors.background)), in: RoundedRectangle(cornerRadius: 12))
             .overlay {
                 RoundedRectangle(cornerRadius: 12)
-                    .strokeBorder(Color(uiColor: UIColor(keyboardHex: selected ? colors.accent : colors.border)), lineWidth: selected ? 2 : 0.5)
+                    .strokeBorder(Color(uiColor: UIColor(keyboardHex: selected ? colors.accent : colors.border)),
+                                  lineWidth: selected ? 2 : (colors.highContrast ? 1.5 : 0.6))
             }
         }
         .buttonStyle(.plain)
@@ -121,7 +128,7 @@ struct AppearanceSettings: View {
             HStack {
                 Text(preferences.keycaps == nil ? preferences.theme.title : "Your colorway").font(.subheadline.weight(.semibold))
                 Spacer()
-                Text("Live preview").font(.caption).foregroundStyle(.secondary)
+                Text("Live preview").font(.caption).foregroundStyle(SageChrome.muted)
             }.padding(.horizontal, 16)
             SettingsKeyboardPreview(preferences: preferences, language: preferences.validated.defaultLanguage)
                 .frame(height: height)
@@ -129,7 +136,7 @@ struct AppearanceSettings: View {
                 .padding(.horizontal, 8)
         }
         .padding(.vertical, 10)
-        .background(.regularMaterial)
-        .overlay(alignment: .top) { Rectangle().fill(Color(uiColor: .separator)).frame(height: 0.5) }
+        .background(SageChrome.canvas)
+        .overlay(alignment: .top) { Rectangle().fill(SageChrome.divider).frame(height: 0.6) }
     }
 }
