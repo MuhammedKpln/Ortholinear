@@ -45,6 +45,26 @@ enum KeyboardAccent: String, Codable, CaseIterable, Sendable {
     }
 }
 
+/// Opaque sRGB roles shared by the app and Automatic. See docs/THEMES.md.
+struct SagePalette: Sendable {
+    let canvas, paper, card, key, control, ink, muted, divider, accent, onAccent: UInt32
+
+    static func resolve(dark: Bool, increasedContrast: Bool) -> Self {
+        if dark {
+            return Self(canvas: 0x1F1F1F, paper: 0x1F1F1F, card: 0x2F2F2F,
+                        key: 0x383B39, control: 0x29302E, ink: 0xF3ECE6,
+                        muted: increasedContrast ? 0xF3ECE6 : 0xCCD4D0,
+                        divider: increasedContrast ? 0xF3ECE6 : 0x505552,
+                        accent: 0xA3CCC6, onAccent: 0x1F1F1F)
+        }
+        return Self(canvas: 0xFAF7F1, paper: 0xF3ECE6, card: 0xEBE8E3,
+                    key: 0xFAF7F1, control: 0xDFE4DF, ink: 0x2E2E2E,
+                    muted: increasedContrast ? 0x2E2E2E : 0x48524E,
+                    divider: increasedContrast ? 0x2E2E2E : 0xCCCAC4,
+                    accent: 0x264540, onAccent: 0xF3ECE6)
+    }
+}
+
 /// RGB values shared by the renderer, theme swatches, and contrast checks.
 struct KeyboardColors: Sendable {
     let background: UInt32
@@ -58,9 +78,10 @@ struct KeyboardColors: Sendable {
     var highContrast = false
     /// Legends on modifier keys, when a colorway gives them their own color.
     var controlText: UInt32?
-    /// Return's keycap and legend, when a colorway makes it an accent key.
+    /// Filled Return and its matching legend. Automatic also fills active Shift.
     var accentKey: UInt32?
     var accentKeyText: UInt32?
+    var fillsActiveShift = false
 
     static func resolve(theme: KeyboardTheme, accent: KeyboardAccent = .theme,
                         systemDark: Bool, increasedContrast: Bool = false) -> Self {
@@ -81,9 +102,18 @@ struct KeyboardColors: Sendable {
                        text: 0xFFFFFF, secondary: 0xFFFFFF, border: 0xFFFFFF, accent: 0x8DD9CA, isDark: true)
                 : Self(background: 0xFFFFFF, key: 0xFFFFFF, control: 0xF1F1F1,
                        text: 0x000000, secondary: 0x000000, border: 0x000000, accent: 0x24786D, isDark: false)
-        case .dark, .light, .system:
-            let dark = theme == .dark || (theme == .system && systemDark)
-            colors = dark
+        case .system:
+            let sage = SagePalette.resolve(dark: systemDark, increasedContrast: increasedContrast)
+            colors = Self(background: sage.paper, key: sage.key, control: sage.control,
+                          text: sage.ink, secondary: sage.muted, border: sage.divider,
+                          accent: sage.accent, isDark: systemDark)
+            if accent == .theme {
+                colors.fillsActiveShift = true
+                colors.accentKey = sage.accent
+                colors.accentKeyText = sage.onAccent
+            }
+        case .dark, .light:
+            colors = theme == .dark
                 ? Self(background: 0x16191E, key: 0x292E37, control: 0x20242C,
                        text: 0xE8EAF0, secondary: 0xB4BDCD, border: 0x3B424E, accent: 0x8CC9BD, isDark: true)
                 : Self(background: 0xE9E7E2, key: 0xFBFAF7, control: 0xE1E0DB,
