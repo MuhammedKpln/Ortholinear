@@ -319,7 +319,9 @@ final class KeyboardView: UIControl {
             let pressed = active.contains(index) || selectedShift
             let frame = cell.visualFrame.insetBy(dx: 0.25, dy: 0.25)
             let radius = min(8, frame.width / 4)
-            let accentKey = action == .enter ? palette.colors.accentKey.map(UIColor.init(keyboardHex:)) : nil
+            // Custom colorways reserve their accent key for Return.
+            let filledShift = selectedShift && palette.colors.fillsActiveShift
+            let accentKey = (action == .enter || filledShift) ? palette.colors.accentKey.map(UIColor.init(keyboardHex:)) : nil
             let fill = accentKey ?? (isText ? palette.key : palette.control)
             var path = UIBezierPath(roundedRect: frame, cornerRadius: radius)
             var face = frame
@@ -332,15 +334,18 @@ final class KeyboardView: UIControl {
             }
             fill.setFill()
             path.fill()
+            let legend = accentKey != nil ? UIColor(keyboardHex: palette.colors.accentKeyText ?? palette.colors.text)
+                : (isText ? palette.text : palette.controlText)
             let highlight = pressed ? 1 : feedbackOpacity(for: action)
-            palette.accent.withAlphaComponent(highlight * palette.highlightOpacity).setFill()
-            path.fill()
+            if !filledShift {
+                let feedback = accentKey != nil && palette.shape == nil ? legend : palette.accent
+                feedback.withAlphaComponent(highlight * palette.highlightOpacity).setFill()
+                path.fill()
+            }
             (pressed ? palette.accent : palette.border).setStroke()
             path.lineWidth = pressed ? max(1, palette.borderWidth) : palette.borderWidth
             path.stroke()
 
-            let legend = accentKey != nil ? UIColor(keyboardHex: palette.colors.accentKeyText ?? palette.colors.text)
-                : (isText ? palette.text : palette.controlText)
             let color = action == .enter && !returnEnabled ? legend.withAlphaComponent(0.5) : legend
             if drawControl(action, in: face, color: color) { continue }
             let flicked = sessions.values.first { $0.startCell == index && $0.flick != nil }?.flick
