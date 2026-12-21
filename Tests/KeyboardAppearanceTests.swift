@@ -22,6 +22,40 @@ final class KeyboardAppearanceTests: XCTestCase {
         }
     }
 
+    func testFreshAndSavedAutomaticUseSageWithoutOverwritingAccents() throws {
+        let saved = try JSONDecoder().decode(KeyboardPreferences.self, from: Data(#"{"theme":"system","accent":"theme"}"#.utf8))
+        for preferences in [KeyboardPreferences.suggested(for: ["fr-CA"]), saved.validated] {
+            for dark in [false, true] {
+                for increased in [false, true] {
+                    let colors = KeyboardColors.resolve(theme: preferences.theme, accent: preferences.accent,
+                                                        systemDark: dark, increasedContrast: increased)
+                    let sage = SagePalette.resolve(dark: dark, increasedContrast: increased)
+                    XCTAssertEqual(colors.background, dark ? 0x1F1F1F : 0xF3ECE6)
+                    XCTAssertEqual(colors.accent, dark ? 0xA3CCC6 : 0x264540)
+                    XCTAssertTrue(colors.fillsActiveShift)
+                    XCTAssertEqual(colors.accentKey, sage.accent)
+                    XCTAssertEqual(colors.accentKeyText, sage.onAccent)
+                    XCTAssertEqual(colors.secondary, increased ? colors.text : sage.muted)
+                    XCTAssertEqual(colors.border, increased ? colors.text : sage.divider)
+                    for surface in [sage.canvas, sage.card, sage.paper] {
+                        for foreground in [sage.ink, sage.muted, sage.accent] {
+                            XCTAssertGreaterThanOrEqual(contrast(foreground, surface), 4.5)
+                        }
+                    }
+                    let pressed = blend(sage.accent, sage.onAccent, opacity: increased ? 0.12 : 0.16)
+                    XCTAssertGreaterThanOrEqual(contrast(sage.onAccent, sage.accent), 7)
+                    XCTAssertGreaterThanOrEqual(contrast(sage.onAccent, pressed), 4.5)
+                }
+                for accent in KeyboardAccent.allCases where accent != .theme {
+                    let colors = KeyboardColors.resolve(theme: .system, accent: accent, systemDark: dark)
+                    XCTAssertEqual(colors.accent, accent.hex(dark: dark))
+                    XCTAssertFalse(colors.fillsActiveShift)
+                    XCTAssertNil(colors.accentKey)
+                }
+            }
+        }
+    }
+
     func testAutomaticAndExplicitThemesRespectAppearance() {
         XCTAssertFalse(KeyboardColors.resolve(theme: .system, systemDark: false).isDark)
         XCTAssertTrue(KeyboardColors.resolve(theme: .system, systemDark: true).isDark)
@@ -60,6 +94,7 @@ final class KeyboardAppearanceTests: XCTestCase {
         XCTAssertEqual(colors.key, 0xF2E8D5)
         XCTAssertEqual(colors.control, 0x2A2A2E)
         XCTAssertEqual(colors.controlText, 0xF2E8D5)
+        XCTAssertFalse(colors.fillsActiveShift)
         XCTAssertEqual(colors.accentKey, 0xE8A0B0)
         XCTAssertTrue(colors.isDark, "Judged by the background")
         XCTAssertGreaterThanOrEqual(contrast(colors.secondary, colors.key), 3, "Hints stay readable on the keycap")
