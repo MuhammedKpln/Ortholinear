@@ -1,0 +1,56 @@
+name: iOS unsigned IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Test Swift core
+        run: swift test
+
+      - name: Build unsigned iOS app
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcodebuild -project Ortholinear.xcodeproj -scheme Ortholinear \
+            -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/ortho-build" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" build
+
+      - name: Verify the embedded keyboard and package the IPA
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/ortho-build/Build/Products/Release-iphoneos/Ortholinear.app"
+          extension="$app/PlugIns/OrtholinearKeyboard.appex"
+          test -f "$app/Info.plist"
+          test -f "$extension/Info.plist"
+          plist=/usr/libexec/PlistBuddy
+          test "$("$plist" -c 'Print :NSExtension:NSExtensionPointIdentifier' "$extension/Info.plist")" = com.apple.keyboard-service
+          test "$("$plist" -c 'Print :NSExtension:NSExtensionAttributes:RequestsOpenAccess' "$extension/Info.plist")" = false
+          app_id=$("$plist" -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+          extension_id=$("$plist" -c 'Print :CFBundleIdentifier' "$extension/Info.plist")
+          [[ "$extension_id" == "$app_id".* ]]
+          test -x "$app/$("$plist" -c 'Print :CFBundleExecutable' "$app/Info.plist")"
+          test -x "$extension/$("$plist" -c 'Print :CFBundleExecutable' "$extension/Info.plist")"
+          stage=$(mktemp -d)
+          mkdir -p "$stage/Payload"
+          ditto "$app" "$stage/Payload/Ortholinear.app"
+          (cd "$stage"; /usr/bin/zip -qry "$GITHUB_WORKSPACE/Ortholinear-unsigned.ipa" Payload)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ortholinear-unsigned-ipa
+          path: Ortholinear-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
