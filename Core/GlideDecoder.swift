@@ -191,7 +191,8 @@ struct GlideDecoder: Sendable {
             best[normalized] = max(best[normalized] ?? -.infinity, value)
         }
         if Task.isCancelled { return [] }
-        return best.map { Candidate(word: $0.key, score: $0.value) }
+        let ranked: [Candidate] = best.map { Candidate(word: $0.key, score: $0.value) }
+        return ranked
             .sorted { $0.score == $1.score ? $0.word < $1.word : $0.score > $1.score }
             .prefix(limit).map { $0 }
     }
