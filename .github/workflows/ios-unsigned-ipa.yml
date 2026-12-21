@@ -16,7 +16,7 @@ jobs:
           persist-credentials: false
 
       - name: Test Swift core
-        run: swift test
+        run: swift test -c release
 
       - name: Build unsigned iOS app
         run: |
